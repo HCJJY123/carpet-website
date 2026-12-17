@@ -347,6 +347,10 @@ export const hotelCarpetPatternsGuide: BlogPost = {
   ],
   suggestedLinks: [
     {
+      label: "Plan samples, quantities and spare stock by hotel zone",
+      href: "/tools/hotel-carpet-project-checklist",
+    },
+    {
       label: "Hotel Wall-to-Wall Carpet",
       href: "/products/wall-to-wall",
     },
