@@ -1885,3 +1885,7 @@ Clarify office-zone sample inputs; link the existing phased-renovation RFQ guide
 ## 2026-11-27 — Hotel carpet samples and broadloom bid comparison
 
 Preview candidate for the two hotel procurement pages. Adds zone-specific sample approval and compares available roll lots with made-to-order broadloom. Rollback base: 5ae585cc111cb57a816f433f443309b879e733bd.
+
+## 2026-12-18 — OPS-20261218-801 (draft)
+
+Link /blog/why-hotel-carpet-patterns-look-busy to the hotel project checklist for sample, quantity and spare stock planning. No route or form change. Original main f6b7d595d2a9f23f8855d60e6325fca2d9e4fa9f. Revert this PR to roll back. Production review pending.
