@@ -12,7 +12,10 @@ function readJson(relativePath) {
 
 function git(args, allowFailure = false) {
   try {
-    return execFileSync("git", args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
+    const output = execFileSync("git", args, {
+      cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 32 * 1024 * 1024,
+    });
+    return args.includes("-z") || args[0] === "show" ? output : output.trim();
   } catch (error) {
     if (allowFailure) return "";
     throw error;
@@ -32,32 +35,27 @@ function matches(file, pattern) {
   return file === pattern;
 }
 
-function parseNameStatus(output, changed) {
-  for (const line of output.split("\n").filter(Boolean)) {
-    const parts = line.split("\t");
-    const status = parts[0];
-    const file = parts.at(-1);
-    const oldFile = status.startsWith("R") ? parts[1] : null;
-    changed.set(file, { status, oldFile });
-  }
-}
-
 function collectChangedFiles(baseRef) {
   const changed = new Map();
-  if (refExists(baseRef)) parseNameStatus(git(["diff", "--name-status", `${baseRef}...HEAD`], true), changed);
-  parseNameStatus(git(["diff", "--name-status", "HEAD"], true), changed);
-  parseNameStatus(git(["diff", "--cached", "--name-status", "HEAD"], true), changed);
-  for (const file of git(["ls-files", "--others", "--exclude-standard"], true).split("\n").filter(Boolean)) {
-    changed.set(file, { status: "A", oldFile: null });
+  // A rename must pass checks for both the deleted and the new path.
+  for (const refs of [[`${baseRef}...HEAD`], ["HEAD"], ["--cached", "HEAD"]]) {
+    const parts = git(["diff", "--no-renames", "--name-status", "-z", ...refs]).split("\0");
+    for (let i = 0; i + 1 < parts.length; i += 2) {
+      const [status, file] = [parts[i], parts[i + 1]];
+      if (!changed.has(file) || status === "D") changed.set(file, { status });
+    }
+  }
+  for (const file of git(["ls-files", "--others", "--exclude-standard", "-z"]).split("\0").filter(Boolean)) {
+    if (!changed.has(file)) changed.set(file, { status: "A" });
   }
   return changed;
 }
 
 function collectAddedCode(baseRef, changed) {
   const pieces = [];
-  if (refExists(baseRef)) pieces.push(git(["diff", "--unified=0", `${baseRef}...HEAD`], true));
-  pieces.push(git(["diff", "--unified=0", "HEAD"], true));
-  pieces.push(git(["diff", "--cached", "--unified=0", "HEAD"], true));
+  pieces.push(git(["diff", "--unified=0", `${baseRef}...HEAD`]));
+  pieces.push(git(["diff", "--unified=0", "HEAD"]));
+  pieces.push(git(["diff", "--cached", "--unified=0", "HEAD"]));
 
   const codeFiles = new Set([...changed.keys()].filter((file) => /^(src|app|pages|public)\//.test(file)));
   const added = [];
@@ -101,26 +99,58 @@ function parseKeywordMap() {
 const baseline = readJson("ops/site-baseline.json");
 const changeRequest = readJson("ops/change-request.json");
 const baseRef = process.env.SITE_OPS_BASE_REF || (process.env.GITHUB_BASE_REF ? `origin/${process.env.GITHUB_BASE_REF}` : "origin/main");
+if (!refExists(baseRef)) throw new Error(`Cannot verify scope without the base ref: ${baseRef}`);
 const changed = collectChangedFiles(baseRef);
 const changedFiles = [...changed.keys()].sort();
 
-if (!changeRequest.task || !changeRequest.approvedBy) failures.push("ops/change-request.json must name the task and approval source.");
-if (!Array.isArray(changeRequest.allowedPaths) || !changeRequest.allowedPaths.length) failures.push("ops/change-request.json must list allowedPaths.");
+const hasText = (value) => typeof value === "string" && value.trim().length > 0;
+const { taskId, task, approvedBy, allowedPaths, approvedCategories, rollbackCommit } = changeRequest;
+if (!hasText(task) || !hasText(approvedBy)) failures.push("ops/change-request.json must name the task and approval source.");
+if (!Array.isArray(allowedPaths) || !allowedPaths.length || !allowedPaths.every(hasText)
+    || !Array.isArray(approvedCategories) || !approvedCategories.every(hasText)) {
+  throw new Error("ops/change-request.json needs allowedPaths and approvedCategories arrays.");
+}
+
+if (changedFiles.length) {
+  const branch = process.env.GITHUB_HEAD_REF || process.env.GITHUB_REF_NAME || git(["branch", "--show-current"]);
+  if (!/^OPS-\d{8}-\d{3}$/.test(taskId) || !branch.startsWith(`cg/${taskId}-`) || branch === `cg/${taskId}-`) {
+    failures.push("Use cg/OPS-YYYYMMDD-XXX-<slug> matching the current taskId.");
+  }
+  // GitHub checks out a synthetic merge. Bind the record to the actual PR fork point.
+  const base = git(["merge-base", baseRef, process.env.SITE_OPS_HEAD_SHA || "HEAD"]);
+  if (rollbackCommit !== base) failures.push("rollbackCommit must match this branch's verified base.");
+  const prior = JSON.parse(git(["show", `${base}:ops/change-request.json`]));
+  if (!changed.has("ops/change-request.json") || prior.approvedBy === approvedBy) {
+    failures.push("Record the current task authorization. Do not reuse a previous PR's scope or approval.");
+  }
+  if (changed.has("CHANGELOG_OPS.md")) {
+    const original = git(["show", `${base}:CHANGELOG_OPS.md`]);
+    if (!fs.existsSync("CHANGELOG_OPS.md") || !fs.readFileSync("CHANGELOG_OPS.md", "utf8").startsWith(original)) {
+      failures.push("CHANGELOG_OPS.md is append-only. Preserve historical entries.");
+    }
+  }
+  if (changedFiles.length > 20) {
+    const { largeChangeApproval, approvedFileLimit } = changeRequest;
+    if (!hasText(largeChangeApproval) || largeChangeApproval === prior.largeChangeApproval
+        || !Number.isSafeInteger(approvedFileLimit) || approvedFileLimit < changedFiles.length) {
+      failures.push("More than 20 files require a current written approval reference and sufficient approvedFileLimit.");
+    }
+  }
+}
 
 for (const file of changedFiles) {
-  if (!changeRequest.allowedPaths.some((pattern) => matches(file, pattern))) failures.push(`Out-of-scope file: ${file}`);
+  if (!allowedPaths.some((pattern) => matches(file, pattern))) failures.push(`Out-of-scope file: ${file}`);
 }
 
 if (changedFiles.length > baseline.maximumChangedFiles && process.env.SITE_OPS_APPROVED_LARGE_CHANGE !== "1") {
-  failures.push(`${changedFiles.length} files changed; the approved maximum is ${baseline.maximumChangedFiles}.`);
+  failures.push(`${changedFiles.length} files changed; the independent technical ceiling is ${baseline.maximumChangedFiles}.`);
 }
-
-if (changedFiles.length && !changed.has("CHANGELOG_OPS.md")) failures.push("CHANGELOG_OPS.md must be updated for every change set.");
 
 const sensitiveRules = [
   { category: "seo-global", pattern: /(^|\/)(robots|sitemap|proxy|middleware)(\.|\/)|src\/app\/layout\./ },
   { category: "navigation", pattern: /(^|\/)(Header|Footer|Navigation|Navbar)\.(js|jsx|ts|tsx)$/i },
   { category: "conversion", pattern: /(contact|inquiry|lead|whatsapp|email|api\/lead)/i },
+  { category: "conversion", pattern: /(?:^|[\/_.-])forms?(?:$|[\/_.-])|[A-Za-z]Form(?:s?\.|[A-Z])/ },
   { category: "database", pattern: /(visitor-intelligence|wrangler|schema\.sql|d1)/i },
   { category: "build-config", pattern: /(^|\/)(package(-lock)?\.json|next\.config\.|vercel\.json)/ },
 ];
@@ -134,10 +164,9 @@ for (const file of changedFiles) {
 }
 
 for (const [file, detail] of changed) {
-  const routeFile = detail.oldFile || file;
-  if ((detail.status.startsWith("D") || detail.status.startsWith("R")) && /(src\/(app|pages)\/.*\/page\.|src\/(data|lib)\/|robots|sitemap|package-lock\.json)/.test(routeFile)) {
-    if (!changeRequest.protectedUrlsChanged || !changeRequest.approvedCategories.includes("url-change")) {
-      failures.push(`Protected route or data file deleted/renamed without URL-change approval: ${routeFile}`);
+  if (detail.status === "D" && /(src\/(app|pages)\/.*\/page\.|src\/(data|lib)\/|robots|sitemap|package-lock\.json)/.test(file)) {
+    if (changeRequest.protectedUrlsChanged !== true || !changeRequest.approvedCategories.includes("url-change")) {
+      failures.push(`Protected route or data file deleted/renamed without URL-change approval: ${file}`);
     }
   }
 }
@@ -201,4 +230,11 @@ console.log(`Site Ops Guard: ${changedFiles.length} changed files checked for ${
 for (const warning of warnings) console.warn(`WARNING: ${warning}`);
 for (const failure of failures) console.error(`ERROR: ${failure}`);
 if (failures.length) process.exitCode = 1;
-else console.log("Site Ops Guard passed.");
+else {
+  console.log("Site Ops Guard passed.");
+  if (process.env.GITHUB_OUTPUT && process.env.GITHUB_EVENT_NAME === "pull_request") {
+    const docsOnly = changedFiles.length > 0 && changedFiles.every((file) =>
+      /^(?:(?:AGENTS|CLAUDE|README|SITE_OPS_GUIDE|CHANGELOG_OPS)\.md|docs\/.+\.md|ops\/change-request\.json)$/.test(file));
+    fs.appendFileSync(process.env.GITHUB_OUTPUT, `docs_only=${docsOnly}\n`);
+  }
+}

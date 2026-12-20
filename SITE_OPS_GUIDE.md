@@ -8,9 +8,9 @@
 
 **Stack:** Next.js, Vercel, Cloudflare DNS
 
-**Version:** 1.1
+**Version:** 1.2
 
-**Updated:** 2026-08-02
+**Updated:** 2026-12-20
 
 This file is the repository-level execution contract. It overrides conversational shortcuts such as “do it now”, “restore the old version”, or “deploy directly”. A business request may define the desired result, but it may not bypass the safety process below.
 
@@ -30,7 +30,7 @@ Do not perform any of the following, even when the request says it is urgent:
 
 1. Bulk-delete or rename indexed URLs.
 2. Redirect unrelated old URLs to the home page.
-3. Push directly to `main` without Preview and required checks.
+3. Push directly to `main` or skip required checks and Preview before release.
 4. Change the domain, nameservers, DNS provider or ownership accounts.
 5. Delete or replace robots, Sitemap or canonical generation logic.
 6. Add `noindex`, `nofollow`, `index: false` or `follow: false` without explicit approved scope.
@@ -55,41 +55,27 @@ The change request must name the affected URL or system before work begins when 
 
 Approval must be specific. “Agree”, without the stated scope in the same task context, is not sufficient for a high-risk action.
 
-## 4. Required workflow
+The written approval threshold is **more than 20 files**, including the scope record and counting both paths of a rename. For 21 or more, record a task-specific reference to the owner's written approval in `largeChangeApproval` and its file limit in `approvedFileLimit`. The independent 260-file ceiling in `ops/site-baseline.json` still applies. Exceeding it also requires a separately authorized `SITE_OPS_APPROVED_LARGE_CHANGE=1` exception. Neither a higher baseline nor an environment flag replaces written approval. Reviewers must check the actual evidence.
 
-### Before editing
+## 4. Change and release criteria
 
-1. Confirm `git status` and fetch the latest remote `main`.
-2. Create a branch named `feat/*`, `fix/*`, `content/*`, `seo/*` or `chore/*`.
-3. Update `ops/change-request.json` with the business goal, allowed files and approved categories.
-4. Record affected URLs and the rollback commit.
-5. Back up live HTML before changing an indexed page.
+### Scope
 
-### During editing
+- Follow the current [six-site rules](https://github.com/HCJJY123/six-sites-ops/blob/main/AGENTS.md) for ownership, duplicate work, locks, approvals and release windows. CG implements. AG reviews independently and handles Semrush. Historical logins do not authorize CG or automated CG tasks to access Semrush. Confirm the clean working scope and current production base before branching as `cg/OPS-YYYYMMDD-XXX-<slug>`. Preserve unrelated changes.
+- Use one `ops/change-request.json` per task. Record `taskId`, goal, current authorization source and limits, allowed paths, categories, affected URLs or systems and the rollback commit (verified branch base). Replace historical entries for each new PR. A draft scope, matching paths and passing CI confer no release authority.
+- Keep changes focused. Back up live HTML before editing indexed pages. Never rewrite a data file for one record. New pages need metadata, internal links, Sitemap inclusion and `keyword-map.csv` ownership.
 
-- Solve one task class only.
-- Use the smallest possible file scope.
-- Never overwrite whole data files to change one record.
-- Preserve unrelated user and agent changes.
-- Add new pages to metadata, internal links, Sitemap and `keyword-map.csv`.
+### Verification
 
-### Before production
+- Select local checks based on risk. Reuse passing results for the same revision. The PR guard checks scope against the base and runs SEO, links, lint and build checks for site or tooling changes. PRs limited to Markdown documentation and the scope record still require scope checks. Manual verification runs all checks. Keep a Draft PR until all required evidence and approvals are present.
+- Before production require passing `npm run ops:check`, SEO and link audits, lint and build with no new errors or warnings. Verify the matching Vercel Preview with `npm run ops:verify -- --origin=https://<preview-host>`, structured data, desktop (1440×900), mobile (390×844) and affected conversion paths. Preview verification is separate from automatic PR checks.
+- End-to-end conversion tests must use isolated test recipients and data. Block real deliveries, lead creation in production, advertising conversions and tracking pollution. If isolation cannot be confirmed, hold the affected release. Never submit fake inquiries.
+- Require independent review, shared release lock and owner approval of the exact PR head before merging. A new head requires fresh approval. Observe the shared six-site daily limit and existing observation windows.
 
-1. Run `npm run ops:check`.
-2. Run `npm run lint` and `npm run build` with zero new errors or warnings.
-3. Push the feature branch and use Vercel Preview.
-4. Run `npm run ops:verify -- --origin=https://<preview-host>`.
-5. Check mobile layout, structured data and changed conversion paths.
-6. Append the result to `CHANGELOG_OPS.md`.
-7. Merge through a Pull Request only after all checks pass.
+### Release evidence
 
-### After production
-
-- Verify every changed URL returns HTTP 200 without an unexpected redirect.
-- Confirm canonical, H1, noindex state and Sitemap counts.
-- Test a real inquiry when the conversion path was touched.
-- Submit genuinely new URLs through the relevant webmaster tools.
-- Keep the rollback commit in the change record.
+- Record deployments and rollbacks once in the append-only `CHANGELOG_OPS.md`, linking the primary record, approved revision, checks and rollback target. Routine edits and draft checks do not need a duplicate entry.
+- Verify direct HTTP 200 responses for changed URLs, approved redirects, canonical, H1, indexing, Sitemap counts and affected conversion paths safely. Coordinate independent production review and submit genuinely new URLs only through authorized channels. Record SEO baselines and 14/28-day outcomes in the shared task.
 
 ## 5. SEO and conversion protections
 
@@ -104,7 +90,7 @@ Approval must be specific. “Agree”, without the stated scope in the same tas
 
 ## 6. Rollback rule
 
-Use Vercel Instant Rollback for an active outage, then use `git revert <commit>` so history remains auditable. Never use `git reset --hard` or restore an entire old site version to fix one page.
+Under the applicable release authorization and locks, use Vercel Instant Rollback for an active outage, then use `git revert <commit>` so history remains auditable. Never use `git reset --hard` or restore an entire old site version to fix one page.
 
 ## 7. Required repository records
 
@@ -114,4 +100,4 @@ Use Vercel Instant Rollback for an active outage, then use `git revert <commit>`
 - `CHANGELOG_OPS.md`: append-only deployment and rollback history.
 - `.github/workflows/site-ops-guard.yml`: required Pull Request check.
 
-If these records conflict with an informal request, stop and explain the conflict before editing.
+Resolve conflicts affecting scope, approvals or safety before writing to the affected resource. Continue independent read-only work.

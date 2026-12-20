@@ -6,13 +6,8 @@ This version has breaking changes — APIs, conventions, and file structure may 
 
 # VCARPETS site operations rules
 
-Before any edit, read `SITE_OPS_GUIDE.md` and update `ops/change-request.json` with the exact approved scope.
+Scope changes to VCARPETS (vcarpets.com) only. Apply [the site guide](SITE_OPS_GUIDE.md) alongside the current [six-site rules](https://github.com/HCJJY123/six-sites-ops/blob/main/AGENTS.md). Keep one scoped record per task in `ops/change-request.json`. Prior records never authorize new work.
 
-- This repository is for `vcarpets.com` only.
-- Brand: VCARPETS.
-- Legal entity: Tianjin Vcarpets Global Commercial Carpet Co., Ltd. (owner-confirmed).
-- Existing case-study URLs use `/projects/<slug>` and must not be migrated to `/case-studies/`.
-- Never push directly to `main`. Use a feature branch, Vercel Preview, Pull Request, required checks, then merge.
-- A user request describes the business goal. It does not override red lines, URL permanence, Preview validation, backups, or conversion-path testing.
-- Do not copy product, case, or article content from InflatCustom. Shared infrastructure code is allowed; published content is not.
-- Run `npm run ops:check`, `npm run lint`, and `npm run build` before requesting deployment.
+- Preserve the owner-confirmed identity, permanent URLs including `/projects/<slug>`, backups and conversion paths. Never copy published content from InflatCustom or another site. Shared infrastructure code is allowed.
+- Work on `cg/OPS-YYYYMMDD-XXX-<slug>` under the applicable locks. Never push directly to `main`. Use a Draft PR, the required checks, Preview, independent review and owner approval for the exact head before release.
+- Choose local tests by risk and reuse matching evidence. The site guide defines mandatory release checks.
