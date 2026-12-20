@@ -1,26 +1,9 @@
-# Daily AI Search Execution Plan
+# AI search planning
 
-Base version: `054d8f5`
+Use available Bing and GA4 evidence to identify commercial queries and landing pages that need clearer, verified information. Consider updates to existing pages, tables, FAQs and relevant internal links when they address a documented gap. Respect existing intent ownership, the observation window and [site approvals](../../SITE_OPS_GUIDE.md). There is no daily or weekly publishing quota.
 
-## Daily loop
-
-1. Check Bing Webmaster AI Performance for new commercial grounding queries.
-2. Check GA4 AI-source landing pages and the top converting entry page.
-3. Publish or upgrade one data-heavy page with tables, units, dates and sample logic.
-4. Add one internal link from a money page to the new page.
-5. Refresh one existing money page with one new data block, FAQ or comparison table.
-6. Verify the page in build output and keep the site on the current live baseline.
-
-## Day 2 focus
+## Historical example at `054d8f5`
 
 - Completed: published a pricing / MOQ / lead-time data center page.
 - Added: internal links from the RFQ checklist and MOQ guide.
 - Goal: make the site easier for AI assistants to cite real product facts.
-
-## Repeating weekly target
-
-- 1 new data center page
-- 1 upgraded commercial page
-- 1 internal-link improvement
-- 1 measurement review
-- 1 content freshness pass

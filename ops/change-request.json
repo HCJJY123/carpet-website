@@ -1,20 +1,25 @@
 {
-  "task": "Link hotel pattern selection to the existing hotel carpet project checklist.",
-  "approvedBy": "Owner requested six-site link improvements 2026-12-18. Draft only.",
+  "taskId": "OPS-20261220-003",
+  "task": "Align VCARPETS operating instructions and the PR scope guard with the shared site rules.",
+  "approvedBy": "Owner instruction 执行 on 2026-12-20 for the rules audit and cleanup. Draft changes only. No production release.",
   "approvedCategories": [
-    "content",
-    "documentation"
+    "documentation",
+    "site-ops"
   ],
   "allowedPaths": [
+    ".github/workflows/site-ops-guard.yml",
+    "AGENTS.md",
+    "README.md",
+    "SITE_OPS_GUIDE.md",
+    "docs/deployment-checklist.md",
+    "docs/seo/daily-ai-search-execution-plan.md",
     "ops/change-request.json",
-    "CHANGELOG_OPS.md",
-    "src/lib/blog-posts/hotel-carpet-patterns-guide.ts"
+    "scripts/site-ops-check.mjs"
   ],
   "protectedUrlsChanged": false,
   "directMainSyncApproved": false,
-  "rollbackCommit": "f6b7d595d2a9f23f8855d60e6325fca2d9e4fa9f",
-  "affectedUrls": [
-    "/blog/why-hotel-carpet-patterns-look-busy"
-  ],
-  "notes": "Add an existing checklist to suggested links. Preserve current links, forms and metadata."
+  "rollbackCommit": "ba6f23bf96c530bf990ef46c63767069f2babd22",
+  "affectedUrls": [],
+  "affectedSystems": ["Repository rules", "Site Ops Guard"],
+  "notes": "No public page, lead flow, dependency, production setting or deployment is in scope."
 }
