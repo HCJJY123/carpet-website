@@ -2,7 +2,27 @@ import { NextRequest, NextResponse } from "next/server";
 
 export const runtime = "nodejs";
 
-const FORMSPREE_ENDPOINT = process.env.FORMSPREE_ENDPOINT || "https://formspree.io/f/xlgkpkza";
+// Bind only to a separately verified VCARPETS form. Legacy/shared settings
+// are deliberately ignored; mismatched or missing configuration fails closed.
+const DISALLOWED_CROSS_SITE_FORM_IDS = new Set([
+  "xlgkpkza", // InflatCustom Master
+  "maqzpzvp", // InflatCustom secondary
+  "mnpvojek", // InflatPro
+  "mwlejdav", // InflatCraft
+  "xoeadjwv", // VISFURN
+  "mgakzdak", // RENOFLOR
+]);
+
+function resolveFormspreeEndpoint() {
+  const endpoint = process.env.VCARPETS_FORMSPREE_ENDPOINT?.trim();
+  const formId = process.env.VCARPETS_FORMSPREE_FORM_ID?.trim();
+
+  if (!formId || !/^[a-z0-9]+$/.test(formId) || DISALLOWED_CROSS_SITE_FORM_IDS.has(formId)) {
+    return null;
+  }
+  return endpoint === `https://formspree.io/f/${formId}` ? endpoint : null;
+}
+
 const MAX_BODY_BYTES = 48_000;
 const RATE_WINDOW_MS = 15 * 60 * 1000;
 const RATE_LIMIT = 6;
@@ -93,14 +113,21 @@ function validEmail(value: string) {
 }
 
 async function deliverToFormspree(formData: FormData) {
+  const endpoint = resolveFormspreeEndpoint();
+  if (!endpoint) {
+    console.error("Lead email delivery blocked: dedicated VCARPETS Formspree binding is missing, invalid or mismatched.");
+    return false;
+  }
+
   let lastError: unknown;
 
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
-      const formspreeResponse = await fetch(FORMSPREE_ENDPOINT, {
+      const formspreeResponse = await fetch(endpoint, {
         method: "POST",
         body: formData,
         headers: { Accept: "application/json" },
+        redirect: "error",
         cache: "no-store",
         signal: AbortSignal.timeout(12_000),
       });

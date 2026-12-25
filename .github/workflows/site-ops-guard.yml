@@ -43,6 +43,10 @@ jobs:
           SITE_OPS_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: npm run ops:check
 
+      - name: Verify isolated VCARPETS lead routing
+        if: steps.scope.outputs.docs_only != 'true'
+        run: node scripts/vcarpets-lead-routing.test.mjs
+
       - name: Install locked dependencies
         if: steps.scope.outputs.docs_only != 'true'
         run: npm ci
