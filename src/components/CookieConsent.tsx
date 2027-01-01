@@ -6,6 +6,7 @@ import { getConsentPreferences, setConsentPreferences } from "@/lib/consent";
 import { useConsentPreferences } from "@/lib/useAnalyticsConsent";
 
 export default function CookieConsent() {
+  const [expanded, setExpanded] = useState(false);
   const preferences = useConsentPreferences();
   const [isPreferencesOpen, setPreferencesOpen] = useState(false);
   const [analytics, setAnalytics] = useState(false);
@@ -31,18 +32,34 @@ export default function CookieConsent() {
       ((preferences.analytics && !nextAnalytics) || (preferences.advertising && !nextAdvertising))
     );
     setConsentPreferences({ analytics: nextAnalytics, advertising: nextAdvertising });
+    setExpanded(false);
     setPreferencesOpen(false);
     if (requiresReload) window.location.reload();
   };
 
   if (preferences && !isPreferencesOpen) return null;
 
+  if (!expanded && !isPreferencesOpen) {
+    return (
+      <button type="button" aria-expanded={false} onClick={() => setExpanded(true)}
+        style={{ bottom: "calc(88px + env(safe-area-inset-bottom))" }}
+        className="fixed left-3 z-[80] rounded-full border border-border bg-white px-4 py-3 text-[13px] font-semibold leading-5 text-primary shadow-md">
+        Privacy choices
+      </button>
+    );
+  }
+  const close = () => {
+    setExpanded(false);
+    setPreferencesOpen(false);
+  };
   return (
     <section
-      className="fixed inset-x-3 bottom-3 z-[80] rounded-md border border-border bg-white p-4 shadow-2xl md:left-auto md:right-5 md:w-[460px]"
+      onKeyDown={event => { if (event.key === "Escape") close(); }}
+      style={{ bottom: "calc(88px + env(safe-area-inset-bottom))", maxHeight: "calc(100dvh - 112px - env(safe-area-inset-bottom))" }}
+      className="fixed inset-x-3 overflow-y-auto z-[80] rounded-md border border-border bg-white p-4 shadow-2xl md:right-auto md:left-5 md:w-[460px]"
       aria-label="Cookie consent"
       role={isPreferencesOpen ? "dialog" : undefined}
-      aria-modal={isPreferencesOpen ? true : undefined}
+      aria-modal={isPreferencesOpen ? false : undefined}
     >
       <div className="flex items-start justify-between gap-4">
         <div>
@@ -51,11 +68,9 @@ export default function CookieConsent() {
             {isPreferencesOpen ? "Cookie Preferences" : "Cookies and tracking"}
           </h2>
         </div>
-        {isPreferencesOpen && preferences ? (
-          <button type="button" className="text-xs font-bold text-muted hover:text-primary" onClick={() => setPreferencesOpen(false)} aria-label="Close cookie preferences">
+        <button type="button" className="text-xs font-bold text-muted hover:text-primary" onClick={close} aria-label="Close cookie preferences">
             Close
           </button>
-        ) : null}
       </div>
       <p className="mt-2 text-xs font-semibold leading-6 text-muted">
         Necessary storage keeps the site working. Analytics helps us understand page performance. Advertising helps measure campaigns. Optional categories stay off unless you choose them.
