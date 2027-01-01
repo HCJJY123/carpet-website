@@ -1,30 +1,24 @@
 {
-  "taskId": "OPS-20261225-103",
-  "task": "Remove shared Formspree fallback and require the verified dedicated VCARPETS binding; restore compliant CI for AG draft #152 using a CG draft successor.",
-  "approvedBy": "Owner explicit scope approval 2026-12-25 12:00:18 Asia/Shanghai (Sentinel_d0702055976c81919f5390747c128a54, reply to Sentinel_3fd001c3f78881919d2e68a4debbe1d1): independent VCARPETS Formspree configuration and #152 CI correction. Draft code preparation and isolated verification only; no merge, production deployment or real submission.",
+  "taskId": "OPS-20270101-701",
+  "task": "Keep cookie choices clear of floating contact links",
+  "approvedBy": "Owner requested cross-site privacy placement fix and direct release 2027-01-01",
   "approvedCategories": [
-    "conversion",
-    "site-ops"
+    "site-ops",
+    "privacy-ui"
   ],
   "allowedPaths": [
-    ".env.example",
-    ".github/workflows/site-ops-guard.yml",
-    "ops/change-request.json",
-    "scripts/vcarpets-lead-routing.test.mjs",
-    "src/app/api/lead/route.ts"
+    "src/components/CookieConsent.tsx",
+    "ops/change-request.json"
   ],
   "protectedUrlsChanged": false,
   "directMainSyncApproved": false,
-  "rollbackCommit": "b8867bffcd730076b315663c145bc5edd0fcdb48",
+  "rollbackCommit": "07138c2adfb7297ffca835c9586b46713efe02a0",
   "affectedUrls": [
-    "/api/lead",
+    "/",
     "/contact"
   ],
   "affectedSystems": [
-    "VCARPETS lead route",
-    "VCARPETS Formspree delivery",
-    "VCARPETS lead archive (preserved)",
-    "Site Ops Guard"
+    "CookieConsent presentation"
   ],
-  "notes": "Supersedes AG draft #152 (f8bf1dab19d1cf7d5cc9e25ba93376d96092a5b3); old branch cannot satisfy required CG head name. Independent Formspree ID and destination readiness, isolated preview and exact-head owner authorization block merging. No production config or mail submission is included here."
+  "notes": "Existing choice storage and provider gating unchanged."
 }
